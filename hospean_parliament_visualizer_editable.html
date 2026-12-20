@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hospean Parliament Visualizer (Editable)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-hover: #334155;
+      --input-bg: #0f172a;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --accent: #38bdf8;
+      --majority: #22c55e;
+      --minority: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-top: 2px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 13px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    button:hover {
+      background: var(--panel-hover);
+      border-color: var(--muted);
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    button.export-btn {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+
+    button.export-btn:hover {
+      background: #7dd3fc;
+      border-color: #7dd3fc;
+    }
+
+    button.add-btn {
+      background: var(--majority);
+      color: #0f172a;
+      border-color: var(--majority);
+    }
+
+    button.add-btn:hover {
+      background: #4ade80;
+      border-color: #4ade80;
+    }
+
+    button.danger-btn {
+      background: transparent;
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.45);
+      padding: 6px 9px;
+    }
+
+    button.danger-btn:hover {
+      background: rgba(239, 68, 68, 0.2);
+      border-color: var(--danger);
+    }
+
+    button.icon-btn {
+      padding: 5px 8px;
+      font-size: 0.78rem;
+      line-height: 1;
+    }
+
+    .canvas-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    canvas {
+      width: 100%;
+      max-width: 1000px;
+      height: auto;
+      display: block;
+      cursor: pointer;
+      border-radius: 8px;
+    }
+
+    #tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transition: opacity 0.12s;
+      z-index: 100;
+      max-width: 260px;
+    }
+
+    .party-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .party-chip {
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: border-color 0.15s, background 0.15s, opacity 0.15s;
+      user-select: none;
+    }
+
+    .party-chip.active {
+      background: #253449;
+      border-color: var(--party-color);
+    }
+
+    .party-chip:not(.active) {
+      opacity: 0.65;
+    }
+
+    .party-chip:hover {
+      opacity: 1;
+    }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--party-color);
+    }
+
+    .chip-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .chip-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .chip-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Variable Editor Panels */
+    .editor-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .editor-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+
+    .editor-header h2 {
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .editor-header span {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .field-inline {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+      font-size: 0.82rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    input[type="text"],
+    input[type="number"] {
+      background: var(--input-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 0.85rem;
+      width: 100%;
+      transition: border-color 0.15s;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    input[type="number"]:disabled,
+    input[type="text"]:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    input[type="color"] {
+      width: 34px;
+      height: 32px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--input-bg);
+      cursor: pointer;
+      padding: 2px;
+    }
+
+    input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 820px;
+      font-size: 0.84rem;
+    }
+
+    thead {
+      background: rgba(15, 23, 42, 0.7);
+    }
+
+    th {
+      text-align: left;
+      padding: 10px 8px;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 7px 8px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.6);
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .order-btns {
+      display: flex;
+      gap: 4px;
+    }
+
+    .badge-warn {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: rgba(245, 158, 11, 0.18);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+
+    .badge-ok {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+
+    @media (max-width: 640px) {
+      body { padding: 12px; }
+      header h1 { font-size: 1.25rem; }
+      .editor-card { padding: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1 id="page-title">Hospean Parliament Visualizer</h1>
+        <p id="page-subtitle">423 Total Seats · 212 Needed for Majority · Click any party or seat to toggle coalition status</p>
+      </div>
+      <div class="controls">
+        <button id="btn-grand">Grand Coalition (CPH + YM)</button>
+        <button id="btn-betrayal">Act II Betrayal (YM + YF + GH + MPH)</button>
+        <button id="btn-clear">Election Night (Clear)</button>
+        <button id="btn-reset">Reset to Defaults</button>
+        <button id="btn-export" class="export-btn">Export PNG</button>
+      </div>
+    </header>
+
+    <div class="canvas-card">
+      <canvas id="hemicycle" width="1200" height="760"></canvas>
+    </div>
+
+    <!-- Clickable party chips grid -->
+    <div class="party-grid" id="party-grid"></div>
+
+    <!-- Parliament Settings Panel -->
+    <section class="editor-card">
+      <div class="editor-header">
+        <div>
+          <h2>Parliament Settings</h2>
+          <span>Edit global titles, total seat capacity, and majority threshold live.</span>
+        </div>
+        <div id="seat-status-badge" class="badge-ok">Allocated: 423 / 423</div>
+      </div>
+
+      <div class="settings-grid">
+        <div class="field">
+          <label for="input-parliament-title">Parliament Title</label>
+          <input id="input-parliament-title" type="text" value="Hospean Parliament" />
+        </div>
+
+        <div class="field">
+          <label for="input-scenario-title">Scenario / Subtitle</label>
+          <input id="input-scenario-title" type="text" value="Grand Coalition (CPH + YM)" />
+        </div>
+
+        <div class="field">
+          <label for="input-total-seats">Total Seats</label>
+          <input id="input-total-seats" type="number" min="1" max="5000" value="423" />
+          <label class="field-inline">
+            <input id="chk-auto-total" type="checkbox" checked />
+            Auto-calculate from sum of party seats
+          </label>
+        </div>
+
+        <div class="field">
+          <label for="input-majority">Majority Needed</label>
+          <input id="input-majority" type="number" min="1" max="5000" value="212" />
+          <label class="field-inline">
+            <input id="chk-auto-majority" type="checkbox" checked />
+            Auto-calculate (floor(Total / 2) + 1)
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Editable Party List / Table -->
+    <section class="editor-card">
+      <div class="editor-header">
+        <div>
+          <h2>Party Variable Editor</h2>
+          <span>Reorder wedges left-to-right, edit seats, colors, alignments, leaders, or add/remove parties.</span>
+        </div>
+        <button id="btn-add-party" class="add-btn">+ Add New Party</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 44px; text-align:center;">Gov</th>
+              <th style="width: 72px;">Order</th>
+              <th style="width: 48px;">Color</th>
+              <th style="width: 90px;">Short ID</th>
+              <th style="min-width: 170px;">Full Name</th>
+              <th style="width: 82px;">Seats</th>
+              <th style="min-width: 120px;">Alignment</th>
+              <th style="min-width: 180px;">Leader / Notes</th>
+              <th style="width: 58px; text-align:center;">Del</th>
+            </tr>
+          </thead>
+          <tbody id="party-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div id="tooltip"></div>
+
+  <script>
+    // Default data matching the original Hospean Parliament Visualizer
+    const DEFAULT_SETTINGS = {
+      parliamentTitle: "Hospean Parliament",
+      scenarioTitle: "Grand Coalition (CPH + YM)",
+      totalSeats: 423,
+      majority: 212,
+      autoTotal: true,
+      autoMajority: true
+    };
+
+    const DEFAULT_PARTIES = [
+      { id: "SPH", name: "Socialist Party of Hospe", short: "SPH", seats: 10,  color: "#e11d48", align: "Left Wing",      leader: "Old Guard (Early-2000s scandal)" },
+      { id: "GH",  name: "Green Hospea",             short: "GH",  seats: 35,  color: "#16a34a", align: "Left Wing",      leader: "Marliese Everweather" },
+      { id: "RPH", name: "Republican Party",         short: "RPH", seats: 34,  color: "#0284c7", align: "Center-Left",    leader: "Historic CPH ally" },
+      { id: "CPH", name: "Centrist Party of Hospe",  short: "CPH", seats: 146, color: "#f59e0b", align: "Center",         leader: "Vivian Oby (Incumbent)" },
+      { id: "MPH", name: "Monarchist Party",         short: "MPH", seats: 6,   color: "#7c3aed", align: "Center-Right",   leader: "Old Guard Royalists" },
+      { id: "YM",  name: "Young Monarchists",        short: "YM",  seats: 138, color: "#a855f7", align: "Right Wing",     leader: "Fallon Riaz" },
+      { id: "YF",  name: "Young Futurists",          short: "YF",  seats: 54,  color: "#14b8a6", align: "Third Position", leader: "Populist / Radical Bloc" }
+    ];
+
+    const DEFAULT_ACTIVE_IDS = ["CPH", "YM"];
+
+    // Mutable application state
+    let settings = { ...DEFAULT_SETTINGS };
+    let parties = DEFAULT_PARTIES.map(p => ({ ...p }));
+    let activeIds = new Set(DEFAULT_ACTIVE_IDS);
+    let seatNodes = [];
+    let dotRadius = 9;
+    let nextPartyNum = 1;
+
+    // DOM references
+    const canvas = document.getElementById("hemicycle");
+    const ctx = canvas.getContext("2d");
+    const tooltip = document.getElementById("tooltip");
+    const grid = document.getElementById("party-grid");
+    const tableBody = document.getElementById("party-table-body");
+    const pageTitle = document.getElementById("page-title");
+    const pageSubtitle = document.getElementById("page-subtitle");
+    const seatStatusBadge = document.getElementById("seat-status-badge");
+
+    const inputParliamentTitle = document.getElementById("input-parliament-title");
+    const inputScenarioTitle = document.getElementById("input-scenario-title");
+    const inputTotalSeats = document.getElementById("input-total-seats");
+    const inputMajority = document.getElementById("input-majority");
+    const chkAutoTotal = document.getElementById("chk-auto-total");
+    const chkAutoMajority = document.getElementById("chk-auto-majority");
+
+    function getSumPartySeats() {
+      return parties.reduce((sum, p) => sum + Math.max(0, Math.floor(Number(p.seats) || 0)), 0);
+    }
+
+    function syncCalculatedSettings() {
+      const partySum = getSumPartySeats();
+      if (settings.autoTotal) {
+        settings.totalSeats = partySum;
+      }
+      if (settings.autoMajority) {
+        settings.majority = settings.totalSeats > 0 ? Math.floor(settings.totalSeats / 2) + 1 : 0;
+      }
+
+      inputTotalSeats.value = settings.totalSeats;
+      inputTotalSeats.disabled = settings.autoTotal;
+      inputMajority.value = settings.majority;
+      inputMajority.disabled = settings.autoMajority;
+      inputParliamentTitle.value = settings.parliamentTitle;
+      inputScenarioTitle.value = settings.scenarioTitle;
+      chkAutoTotal.checked = settings.autoTotal;
+      chkAutoMajority.checked = settings.autoMajority;
+
+      // Update header text
+      pageTitle.textContent = `${settings.parliamentTitle} Visualizer`;
+      pageSubtitle.textContent = `${settings.totalSeats} Total Seats · ${settings.majority} Needed for Majority · Click any party or seat to toggle coalition status`;
+
+      // Update allocation badge
+      if (partySum === settings.totalSeats) {
+        seatStatusBadge.className = "badge-ok";
+        seatStatusBadge.textContent = `Allocated: ${partySum} / ${settings.totalSeats}`;
+      } else if (partySum > settings.totalSeats) {
+        seatStatusBadge.className = "badge-warn";
+        seatStatusBadge.textContent = `Over-allocated: ${partySum} / ${settings.totalSeats} (+${partySum - settings.totalSeats})`;
+      } else {
+        seatStatusBadge.className = "badge-warn";
+        seatStatusBadge.textContent = `Vacant seats: ${settings.totalSeats - partySum} (${partySum} / ${settings.totalSeats})`;
+      }
+    }
+
+    // Dynamically compute hemicycle dot coordinates for any total seat count
+    function computeSeats() {
+      const partySum = getSumPartySeats();
+      const seatCount = Math.max(settings.totalSeats, partySum);
+
+      if (seatCount <= 0) {
+        seatNodes = [];
+        return;
+      }
+
+      const cx = canvas.width / 2;
+      const cy = 505;
+      const innerR = 145;
+      const outerR = 395;
+
+      // Scale row count gracefully with seat count
+      const rows = Math.max(2, Math.min(18, Math.round(Math.sqrt(seatCount) * 0.44)));
+
+      // Scale dot radius based on density
+      const approxPerRow = seatCount / rows;
+      const avgArc = Math.PI * ((innerR + outerR) / 2);
+      const spacingByArc = avgArc / Math.max(1, approxPerRow);
+      const spacingByRow = (outerR - innerR) / Math.max(1, rows - 1);
+      dotRadius = Math.max(2.6, Math.min(13, Math.min(spacingByArc, spacingByRow) * 0.36));
+
+      const radii = [];
+      let sumR = 0;
+      for (let i = 0; i < rows; i++) {
+        const r = rows === 1 ? (innerR + outerR) / 2 : innerR + (outerR - innerR) * (i / (rows - 1));
+        radii.push(r);
+        sumR += r;
+      }
+
+      const rawCounts = radii.map(r => (r / sumR) * seatCount);
+      const counts = rawCounts.map(Math.floor);
+      let remaining = seatCount - counts.reduce((a, b) => a + b, 0);
+      const remainders = rawCounts
+        .map((val, i) => ({ i, rem: val - counts[i] }))
+        .sort((a, b) => b.rem - a.rem);
+      for (let k = 0; k < remaining; k++) counts[remainders[k].i]++;
+
+      const points = [];
+      for (let rIdx = 0; rIdx < rows; rIdx++) {
+        const r = radii[rIdx];
+        const n = counts[rIdx];
+        if (n <= 0) continue;
+        for (let s = 0; s < n; s++) {
+          const angle = n === 1 ? Math.PI / 2 : Math.PI - (s / (n - 1)) * Math.PI;
+          points.push({
+            x: cx + r * Math.cos(angle),
+            y: cy - r * Math.sin(angle),
+            angle,
+            r
+          });
+        }
+      }
+
+      // Sort strictly left-to-right by angle so party wedges slice cleanly
+      points.sort((a, b) => b.angle - a.angle || a.r - b.r);
+
+      seatNodes = [];
+      let idx = 0;
+      for (const p of parties) {
+        const count = Math.max(0, Math.floor(Number(p.seats) || 0));
+        for (let i = 0; i < count && idx < points.length; i++) {
+          seatNodes.push({ ...points[idx++], party: p });
+        }
+      }
+
+      // Any unallocated (vacant) seats if totalSeats > sum of party seats
+      while (idx < points.length) {
+        seatNodes.push({
+          ...points[idx++],
+          party: {
+            id: "__VACANT__",
+            short: "VAC",
+            name: "Vacant / Unallocated Seat",
+            seats: seatCount - partySum,
+            color: "#475569",
+            align: "Unallocated",
+            leader: "No party assigned"
+          },
+          vacant: true
+        });
+      }
+    }
+
+    function getGovSeats() {
+      return parties
+        .filter(p => activeIds.has(p.id))
+        .reduce((sum, p) => sum + Math.max(0, Math.floor(Number(p.seats) || 0)), 0);
+    }
+
+    function renderCanvas() {
+      const cols = 4;
+      const legendRows = Math.max(1, Math.ceil(parties.length / cols));
+      const legendRowH = 42;
+      const desiredHeight = 640 + legendRows * legendRowH + 20;
+
+      // Resize canvas height dynamically when there are many parties
+      if (canvas.height !== desiredHeight) {
+        canvas.height = desiredHeight;
+      }
+
+      const total = Math.max(1, settings.totalSeats || getSumPartySeats() || 1);
+      const govSeats = getGovSeats();
+      const oppSeats = Math.max(0, settings.totalSeats - govSeats);
+      const hasMajority = settings.totalSeats > 0 && govSeats >= settings.majority;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Solid opaque background for clean PNG export
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Header inside canvas
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 28px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`${settings.parliamentTitle} — ${settings.scenarioTitle}`, canvas.width / 2, 46);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "16px system-ui, -apple-system, sans-serif";
+      const statusText = settings.totalSeats <= 0
+        ? "No seats configured"
+        : hasMajority
+          ? `Majority Achieved: ${govSeats} / ${settings.totalSeats} seats (+${govSeats - settings.majority + 1} buffer)`
+          : `Hung / Minority Parliament: ${govSeats} / ${settings.totalSeats} seats (${Math.max(0, settings.majority - govSeats)} short of ${settings.majority})`;
+      ctx.fillText(statusText, canvas.width / 2, 76);
+
+      // Draw seats
+      for (const node of seatNodes) {
+        const isVacant = !!node.vacant;
+        const inGov = !isVacant && activeIds.has(node.party.id);
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, inGov ? dotRadius * 1.05 : dotRadius * 0.94, 0, Math.PI * 2);
+        ctx.fillStyle = node.party.color;
+        ctx.globalAlpha = isVacant ? 0.18 : (inGov ? 1 : 0.24);
+        ctx.fill();
+
+        if (inGov) {
+          ctx.lineWidth = Math.max(0.8, dotRadius * 0.16);
+          ctx.strokeStyle = "#f8fafc";
+          ctx.globalAlpha = 0.7;
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      // Center seat counter
+      ctx.fillStyle = hasMajority ? "#22c55e" : "#f59e0b";
+      ctx.font = "bold 54px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`${govSeats}`, canvas.width / 2, 450);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "600 15px system-ui, -apple-system, sans-serif";
+      ctx.fillText("GOVERNING SEATS", canvas.width / 2, 476);
+
+      // Majority progress bar
+      const barX = 140;
+      const barY = 550;
+      const barW = canvas.width - 280;
+      const barH = 26;
+
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(barX, barY, barW, barH);
+
+      // Stacked bar for governing parties
+      let curX = barX;
+      for (const p of parties) {
+        if (!activeIds.has(p.id)) continue;
+        const seats = Math.max(0, Math.floor(Number(p.seats) || 0));
+        const w = Math.min(barX + barW - curX, (seats / total) * barW);
+        if (w <= 0) continue;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(curX, barY, w, barH);
+        curX += w;
+      }
+
+      // Majority marker line
+      const majRatio = Math.max(0, Math.min(1, settings.majority / total));
+      const majX = barX + majRatio * barW;
+      ctx.strokeStyle = "#f8fafc";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(majX, barY - 8);
+      ctx.lineTo(majX, barY + barH + 8);
+      ctx.stroke();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 13px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`${settings.majority} Majority`, majX, barY - 14);
+
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "13px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`Government: ${govSeats}`, barX, barY + barH + 22);
+      ctx.textAlign = "right";
+      ctx.fillText(`Opposition: ${oppSeats}`, barX + barW, barY + barH + 22);
+
+      // Dynamic Legend at bottom (handles > 8 parties cleanly)
+      const legStartY = 640;
+      const colW = (canvas.width - 120) / cols;
+      ctx.textAlign = "left";
+      parties.forEach((p, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const lx = 70 + col * colW;
+        const ly = legStartY + row * legendRowH;
+        const inGov = activeIds.has(p.id);
+
+        ctx.globalAlpha = inGov ? 1 : 0.4;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(lx + 7, ly - 4, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "bold 14px system-ui, -apple-system, sans-serif";
+        const labelText = `${p.short || p.id}: ${Math.max(0, Math.floor(Number(p.seats) || 0))}`;
+        ctx.fillText(labelText, lx + 22, ly);
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "12px system-ui, -apple-system, sans-serif";
+        ctx.fillText((p.align || "").slice(0, 28), lx + 22, ly + 15);
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    function renderChips() {
+      grid.innerHTML = "";
+      for (const p of parties) {
+        const chip = document.createElement("div");
+        chip.className = "party-chip" + (activeIds.has(p.id) ? " active" : "");
+        chip.style.setProperty("--party-color", p.color);
+        chip.innerHTML = `
+          <span class="swatch"></span>
+          <div class="chip-info">
+            <div class="chip-title"><span>${escapeHtml(p.short)} — ${escapeHtml(p.name)}</span><span>${p.seats}</span></div>
+            <div class="chip-sub">${escapeHtml(p.align)} · ${escapeHtml(p.leader)}</div>
+          </div>
+        `;
+        chip.addEventListener("click", () => {
+          toggleParty(p.id);
+        });
+        grid.appendChild(chip);
+      }
+    }
+
+    function renderTable() {
+      tableBody.innerHTML = "";
+      parties.forEach((p, idx) => {
+        const tr = document.createElement("tr");
+
+        // Gov toggle checkbox
+        const tdGov = document.createElement("td");
+        tdGov.style.textAlign = "center";
+        const chkGov = document.createElement("input");
+        chkGov.type = "checkbox";
+        chkGov.checked = activeIds.has(p.id);
+        chkGov.title = "Toggle Government / Opposition";
+        chkGov.addEventListener("change", () => {
+          if (chkGov.checked) activeIds.add(p.id);
+          else activeIds.delete(p.id);
+          settings.scenarioTitle = "Custom Coalition";
+          updateView(false);
+        });
+        tdGov.appendChild(chkGov);
+
+        // Move Up / Down buttons
+        const tdOrder = document.createElement("td");
+        const orderWrap = document.createElement("div");
+        orderWrap.className = "order-btns";
+        const btnUp = document.createElement("button");
+        btnUp.className = "icon-btn";
+        btnUp.textContent = "▲";
+        btnUp.title = "Move left in hemicycle";
+        btnUp.disabled = idx === 0;
+        btnUp.addEventListener("click", () => moveParty(idx, -1));
+        const btnDown = document.createElement("button");
+        btnDown.className = "icon-btn";
+        btnDown.textContent = "▼";
+        btnDown.title = "Move right in hemicycle";
+        btnDown.disabled = idx === parties.length - 1;
+        btnDown.addEventListener("click", () => moveParty(idx, 1));
+        orderWrap.appendChild(btnUp);
+        orderWrap.appendChild(btnDown);
+        tdOrder.appendChild(orderWrap);
+
+        // Color picker
+        const tdColor = document.createElement("td");
+        const inpColor = document.createElement("input");
+        inpColor.type = "color";
+        inpColor.value = p.color;
+        inpColor.addEventListener("input", () => {
+          p.color = inpColor.value;
+          updateView(false);
+        });
+        tdColor.appendChild(inpColor);
+
+        // Short ID
+        const tdShort = document.createElement("td");
+        const inpShort = document.createElement("input");
+        inpShort.type = "text";
+        inpShort.value = p.short;
+        inpShort.addEventListener("input", () => {
+          p.short = inpShort.value;
+          updateView(false);
+        });
+        tdShort.appendChild(inpShort);
+
+        // Full Name
+        const tdName = document.createElement("td");
+        const inpName = document.createElement("input");
+        inpName.type = "text";
+        inpName.value = p.name;
+        inpName.addEventListener("input", () => {
+          p.name = inpName.value;
+          updateView(false);
+        });
+        tdName.appendChild(inpName);
+
+        // Seat count
+        const tdSeats = document.createElement("td");
+        const inpSeats = document.createElement("input");
+        inpSeats.type = "number";
+        inpSeats.min = "0";
+        inpSeats.max = "5000";
+        inpSeats.value = p.seats;
+        inpSeats.addEventListener("input", () => {
+          p.seats = Math.max(0, Math.floor(Number(inpSeats.value) || 0));
+          updateView(false);
+        });
+        tdSeats.appendChild(inpSeats);
+
+        // Alignment
+        const tdAlign = document.createElement("td");
+        const inpAlign = document.createElement("input");
+        inpAlign.type = "text";
+        inpAlign.value = p.align;
+        inpAlign.addEventListener("input", () => {
+          p.align = inpAlign.value;
+          updateView(false);
+        });
+        tdAlign.appendChild(inpAlign);
+
+        // Leader / Notes
+        const tdLeader = document.createElement("td");
+        const inpLeader = document.createElement("input");
+        inpLeader.type = "text";
+        inpLeader.value = p.leader;
+        inpLeader.addEventListener("input", () => {
+          p.leader = inpLeader.value;
+          updateView(false);
+        });
+        tdLeader.appendChild(inpLeader);
+
+        // Delete button
+        const tdDel = document.createElement("td");
+        tdDel.style.textAlign = "center";
+        const btnDel = document.createElement("button");
+        btnDel.className = "danger-btn";
+        btnDel.textContent = "✕";
+        btnDel.title = "Delete party";
+        btnDel.addEventListener("click", () => {
+          activeIds.delete(p.id);
+          parties.splice(idx, 1);
+          updateView(true);
+        });
+        tdDel.appendChild(btnDel);
+
+        tr.append(tdGov, tdOrder, tdColor, tdShort, tdName, tdSeats, tdAlign, tdLeader, tdDel);
+        tableBody.appendChild(tr);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function toggleParty(id) {
+      if (activeIds.has(id)) activeIds.delete(id);
+      else activeIds.add(id);
+      settings.scenarioTitle = "Custom Coalition";
+      updateView(true);
+    }
+
+    function moveParty(index, delta) {
+      const target = index + delta;
+      if (target < 0 || target >= parties.length) return;
+      const temp = parties[index];
+      parties[index] = parties[target];
+      parties[target] = temp;
+      updateView(true);
+    }
+
+    function updateView(rebuildTable = true) {
+      syncCalculatedSettings();
+      computeSeats();
+      renderCanvas();
+      renderChips();
+      if (rebuildTable) renderTable();
+    }
+
+    // Hover & Click on Canvas Seats
+    function findNodeAt(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const x = (clientX - rect.left) * (canvas.width / rect.width);
+      const y = (clientY - rect.top) * (canvas.height / rect.height);
+      const hitRadiusSq = Math.pow(Math.max(8, dotRadius * 1.3), 2);
+      for (const node of seatNodes) {
+        const dx = x - node.x;
+        const dy = y - node.y;
+        if (dx * dx + dy * dy <= hitRadiusSq) return node;
+      }
+      return null;
+    }
+
+    canvas.addEventListener("mousemove", e => {
+      const node = findNodeAt(e.clientX, e.clientY);
+      if (!node) {
+        tooltip.style.opacity = "0";
+        return;
+      }
+      const p = node.party;
+      const denom = Math.max(1, settings.totalSeats || getSumPartySeats() || 1);
+      const pct = ((p.seats / denom) * 100).toFixed(1);
+      const status = node.vacant ? "Vacant" : (activeIds.has(p.id) ? "Government" : "Opposition");
+      tooltip.innerHTML = `
+        <strong style="color:${p.color}">${escapeHtml(p.name)} (${escapeHtml(p.short)})</strong><br/>
+        Seats: <strong>${p.seats}</strong> (${pct}%)<br/>
+        Alignment: ${escapeHtml(p.align)}<br/>
+        Leader: ${escapeHtml(p.leader)}<br/>
+        Status: <em>${status}</em>
+      `;
+      tooltip.style.left = (e.clientX + 14) + "px";
+      tooltip.style.top = (e.clientY + 14) + "px";
+      tooltip.style.opacity = "1";
+    });
+
+    canvas.addEventListener("mouseleave", () => {
+      tooltip.style.opacity = "0";
+    });
+
+    canvas.addEventListener("click", e => {
+      const node = findNodeAt(e.clientX, e.clientY);
+      if (!node || node.vacant) return;
+      toggleParty(node.party.id);
+    });
+
+    // Global Settings Event Listeners
+    inputParliamentTitle.addEventListener("input", () => {
+      settings.parliamentTitle = inputParliamentTitle.value;
+      updateView(false);
+    });
+
+    inputScenarioTitle.addEventListener("input", () => {
+      settings.scenarioTitle = inputScenarioTitle.value;
+      updateView(false);
+    });
+
+    inputTotalSeats.addEventListener("input", () => {
+      settings.totalSeats = Math.max(0, Math.floor(Number(inputTotalSeats.value) || 0));
+      updateView(false);
+    });
+
+    chkAutoTotal.addEventListener("change", () => {
+      settings.autoTotal = chkAutoTotal.checked;
+      updateView(false);
+    });
+
+    inputMajority.addEventListener("input", () => {
+      settings.majority = Math.max(0, Math.floor(Number(inputMajority.value) || 0));
+      updateView(false);
+    });
+
+    chkAutoMajority.addEventListener("change", () => {
+      settings.autoMajority = chkAutoMajority.checked;
+      updateView(false);
+    });
+
+    // Add New Party Button
+    document.getElementById("btn-add-party").addEventListener("click", () => {
+      const id = `NEW_${Date.now()}_${nextPartyNum++}`;
+      const palette = ["#f97316", "#ec4899", "#06b6d4", "#84cc16", "#eab308", "#6366f1", "#f43f5e"];
+      const color = palette[(parties.length) % palette.length];
+      parties.push({
+        id,
+        short: `P${parties.length + 1}`,
+        name: "New Custom Party",
+        seats: 10,
+        color,
+        align: "Independent",
+        leader: "Party Leader"
+      });
+      updateView(true);
+    });
+
+    // Preset Buttons
+    document.getElementById("btn-grand").addEventListener("click", () => {
+      activeIds = new Set(parties.filter(p => p.short === "CPH" || p.short === "YM" || p.id === "CPH" || p.id === "YM").map(p => p.id));
+      settings.scenarioTitle = "Grand Coalition (CPH + YM)";
+      updateView(true);
+    });
+
+    document.getElementById("btn-betrayal").addEventListener("click", () => {
+      const targets = new Set(["YM", "YF", "GH", "MPH"]);
+      activeIds = new Set(parties.filter(p => targets.has(p.short) || targets.has(p.id)).map(p => p.id));
+      settings.scenarioTitle = "Act II Betrayal (YM + YF + GH + MPH)";
+      updateView(true);
+    });
+
+    document.getElementById("btn-clear").addEventListener("click", () => {
+      activeIds = new Set();
+      settings.scenarioTitle = "Election Night Deadlock";
+      updateView(true);
+    });
+
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      settings = { ...DEFAULT_SETTINGS };
+      parties = DEFAULT_PARTIES.map(p => ({ ...p }));
+      activeIds = new Set(DEFAULT_ACTIVE_IDS);
+      updateView(true);
+    });
+
+    // Export PNG
+    document.getElementById("btn-export").addEventListener("click", () => {
+      const link = document.createElement("a");
+      const slug = `${settings.parliamentTitle}-${settings.scenarioTitle}`
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+      link.download = `${slug || "parliament"}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    });
+
+    // Initial render
+    updateView(true);
+  </script>
+</body>
+</html>
